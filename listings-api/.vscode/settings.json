@@ -1,0 +1,8 @@
+{
+  "go.formatTool": "gofumpt",
+  "go.lintTool": "golangci-lint",
+  "editor.formatOnSave": true,
+  "editor.codeActionsOnSave": {
+    "source.organizeImports": "explicit"
+  }
+}

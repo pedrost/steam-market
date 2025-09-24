@@ -1,0 +1,120 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: steam-market-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: steam_market
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Remove the initdb mount - we'll use dedicated migration service
+    networks:
+      - steam-market-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d steam_market"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # Dedicated migration service
+  migrate:
+    image: migrate/migrate:v4.16.2
+    container_name: steam-market-migrate
+    volumes:
+      - ./migrations:/migrations
+    command: [
+      "-path", "/migrations",
+      "-database", "postgres://postgres:postgres@postgres:5432/steam_market?sslmode=disable",
+      "-verbose",
+      "up"
+    ]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - steam-market-network
+    restart: "no"
+
+  # Listings API Service  
+  listings-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: steam-market-api
+    restart: unless-stopped
+    environment:
+      # Server config
+      PORT: "8282"
+      HOST: "0.0.0.0"
+      GO_ENV: "development"
+      
+      # Database config
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      DB_DATABASE: steam_market
+      DB_SSLMODE: disable
+      DB_MAX_OPEN_CONNS: 25
+      DB_MAX_IDLE_CONNS: 5
+      DB_CONN_MAX_LIFETIME: "5m"
+      
+      # Logger config
+      LOG_LEVEL: "info"
+      LOG_FORMAT: "text"
+      
+      # Timeouts
+      READ_TIMEOUT: "10s"
+      WRITE_TIMEOUT: "10s" 
+      IDLE_TIMEOUT: "120s"
+    ports:
+      - "8282:8282"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    networks:
+      - steam-market-network
+    healthcheck:
+      test: ["CMD", "/app", "--health-check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Redis (optional - for caching/sessions)
+  redis:
+    image: redis:7-alpine
+    container_name: steam-market-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - steam-market-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  steam-market-network:
+    driver: bridge

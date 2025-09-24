@@ -1,0 +1,232 @@
+# .golangci.yml - Main linting configuration
+# https://golangci-lint.run/usage/configuration/
+
+run:
+  timeout: 5m
+  go: "1.21"
+  modules-download-mode: readonly
+
+output:
+  formats:
+    - format: colored-line-number
+  print-issued-lines: true
+  print-linter-name: true
+  sort-results: true
+
+linters-settings:
+  gofmt:
+    simplify: true
+    
+  gofumpt:
+    # lang-version moved to run.go
+    extra-rules: true
+    
+  goimports:
+    local-prefixes: github.com/your-org/your-repo
+    
+  govet:
+    enable-all: true
+    disable:
+      - fieldalignment # Can be too strict for readability
+      
+  misspell:
+    locale: US
+    ignore-words:
+      - cancelled # UK spelling in some contexts
+      
+  unused:
+    check-exported: false
+    
+  unparam:
+    check-exported: false
+    
+  gocritic:
+    enabled-tags:
+      - diagnostic
+      - experimental
+      - opinionated
+      - performance
+      - style
+    disabled-checks:
+      - dupImport
+      - ifElseChain
+      - octalLiteral
+      - whyNoLint
+      - wrapperFunc
+      - importShadow
+      - unnamedResult
+      
+  revive:
+    rules:
+      - name: blank-imports
+      - name: context-as-argument
+      - name: context-keys-type
+      - name: dot-imports
+      - name: error-return
+      - name: error-strings
+      - name: error-naming
+      - name: exported
+        disabled: true
+      - name: increment-decrement
+      - name: var-naming
+      - name: var-declaration
+      - name: package-comments
+        disabled: true
+      - name: range-val-in-closure
+      - name: range-val-address
+      - name: receiver-naming
+      - name: time-naming
+      - name: unexported-return
+      - name: indent-error-flow
+      - name: errorf
+      - name: empty-block
+      - name: superfluous-else
+      - name: unused-parameter
+      - name: unreachable-code
+      - name: redefines-builtin-id
+        
+  cyclop:
+    max-complexity: 15
+    package-average: 10.0
+    skip-tests: true
+    
+  funlen:
+    lines: 100
+    statements: 50
+    
+  gocognit:
+    min-complexity: 15
+    
+  gocyclo:
+    min-complexity: 15
+    
+  lll:
+    line-length: 120
+    tab-width: 4
+    
+  nestif:
+    min-complexity: 5
+    
+  wsl:
+    strict-append: true
+    allow-assign-and-call: true
+    allow-multiline-assign: true
+    allow-case-trailing-whitespace: true
+    allow-cuddle-declarations: false
+    
+  godot:
+    scope: declarations
+    exclude:
+      - "^fixme:"
+      - "^todo:"
+      
+  goconst:
+    min-len: 3
+    min-occurrences: 3
+    ignore-tests: true
+    match-constant: true
+    numbers: true
+    
+  dupl:
+    threshold: 100
+    
+  gomodguard:
+    allowed:
+      modules:
+        - github.com/stretchr/testify
+        - github.com/google/uuid
+        - github.com/shopspring/decimal
+        - github.com/jackc/pgx/v5
+        - github.com/gofiber/fiber/v2
+      domains: []
+    blocked:
+      modules: []
+
+linters:
+  enable:
+    # Enabled by default
+    - errcheck
+    - gosimple
+    - govet
+    - ineffassign
+    - staticcheck
+    - typecheck
+    - unused
+    
+    # Additional recommended linters
+    - gofmt
+    - gofumpt
+    - goimports
+    - gosec
+    - misspell
+    - unconvert
+    - unparam
+    - gocritic
+    - revive  # Replaces golint
+    - cyclop
+    - dupl
+    - funlen
+    - gocognit
+    - gocyclo
+    - goconst
+    - godot
+    - lll
+    - nestif
+    - whitespace
+    - gomodguard
+    - copyloopvar  # Replaces exportloopref for Go 1.22+
+    - nolintlint
+    - prealloc
+    
+  disable:
+    - err113     # Previously goerr113
+    - exhaustive # Exhaustive switch statements not always needed
+    - testpackage # Forces _test packages which isn't always desired
+    - paralleltest # Parallel test enforcement can be problematic
+    - tparallel   # Table test parallel enforcement
+    - nlreturn    # Forces newlines that can hurt readability
+    - varnamelen  # Variable name length can be context dependent
+    - tagliatelle # Tag format enforcement can be too strict
+    - ireturn     # Interface return enforcement too rigid
+
+issues:
+  exclude-use-default: false
+  uniq-by-line: true
+  exclude-dirs:
+    - vendor
+    - .git
+    - bin
+    - tmp
+  exclude-files:
+    - ".*\\.pb\\.go$"
+    - ".*_gen\\.go$"
+    - ".*mock.*\\.go$"
+  exclude-rules:
+    # Exclude some linters from running on tests files
+    - path: _test\.go
+      linters:
+        - gocyclo
+        - errcheck
+        - dupl
+        - gosec
+        - funlen
+        - goconst
+        - gocognit
+        - scopelint
+        - lll
+        
+    # Exclude certain rules for generated code
+    - path: ".*\\.pb\\.go"
+      linters:
+        - gofmt
+        - goimports
+        - govet
+        
+    # Allow long lines in generated code
+    - source: "^//go:generate "
+      linters: [lll]
+      
+    # Allow blank imports in main
+    - source: "_ \".*\""
+      path: main\.go
+      linters: [revive]
