@@ -1,10 +1,11 @@
 package handler
 
 import (
-	"log"
+	"log/slog"
 	"strconv"
 
 	"github.com/pedrost/steam-market/listings-api/internal/entity"
+	"github.com/pedrost/steam-market/listings-api/internal/helper"
 	"github.com/pedrost/steam-market/listings-api/internal/service"
 
 	"github.com/gofiber/fiber/v2"
@@ -20,41 +21,53 @@ func NewListingHandler(listingService service.ListingService) *ListingHandler {
 	}
 }
 
+// CreateListing godoc
+// @Summary Create new listing
+// @Description Create a new Steam marketplace listing for an item
+// @Tags listings
+// @Accept json
+// @Produce json
+// @Param listing body entity.CreateListingRequest true "Listing data"
+// @Success 201 {object} entity.Listing "Listing created successfully"
+// @Failure 400 {object} ErrorResponse "Invalid request data or validation failed"
+// @Failure 401 {object} ErrorResponse "Authentication required"
+// @Failure 500 {object} ErrorResponse "Internal server error"
+// @Router /api/v1/listings [post]
 func (h *ListingHandler) CreateListing(c *fiber.Ctx) error {
 	var req entity.CreateListingRequest
 
 	// Parse JSON body
 	if err := c.BodyParser(&req); err != nil {
-		log.Printf("Failed to parse request body: %v", err)
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error":   "invalid request body",
-			"message": err.Error(),
-		})
+		slog.ErrorContext(c.Context(), "failed to parse request body", "error", err)
+		return h.respondError(c, fiber.StatusBadRequest, "invalid_request_body", "request body is malformed")
 	}
 
-	// For now, we'll use a hardcoded user ID
-	// In a real app, you'd get this from JWT token or session
-	userID := c.Get("X-User-ID")
-	if userID == "" {
-		userID = "test-user-123" // TODO: Replace with real auth
+	// Get user ID from auth middleware
+	userID, ok := c.Locals("userID").(string)
+	if !ok || userID == "" {
+		return h.respondError(c, fiber.StatusUnauthorized, "unauthorized", "authentication required")
 	}
+
+	ctx := c.Context()
 
 	// Create listing
-	listing, err := h.listingService.CreateListing(c.Context(), &req, userID)
+	listing, err := h.listingService.CreateListing(ctx, &req, userID)
 	if err != nil {
 		if service.IsValidationError(err) {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"error":   "validation failed",
-				"message": err.Error(),
-			})
+			return h.respondError(c, fiber.StatusBadRequest, "validation_failed", err.Error())
 		}
 
-		log.Printf("Failed to create listing: %v", err)
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error":   "internal server error",
-			"message": "failed to create listing",
-		})
+		slog.ErrorContext(ctx, "failed to create listing",
+			"error", err,
+			"user_id", userID,
+		)
+		return h.respondError(c, fiber.StatusInternalServerError, "server_error", "failed to create listing")
 	}
+
+	slog.InfoContext(ctx, "listing created successfully",
+		"listing_id", listing.ID,
+		"user_id", userID,
+	)
 
 	return c.Status(fiber.StatusCreated).JSON(listing)
 }
@@ -74,26 +87,22 @@ func (h *ListingHandler) CreateListing(c *fiber.Ctx) error {
 func (h *ListingHandler) GetListing(c *fiber.Ctx) error {
 	id := c.Params("id")
 	if id == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error":   "missing listing ID",
-			"message": "listing ID is required",
-		})
+		return h.respondError(c, fiber.StatusBadRequest, "invalid_request", "listing ID is required")
 	}
 
-	listing, err := h.listingService.GetListing(c.Context(), id)
+	ctx := c.Context()
+
+	listing, err := h.listingService.GetListing(ctx, id)
 	if err != nil {
 		if service.IsNotFound(err) {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-				"error":   "listing not found",
-				"message": "listing with this ID does not exist",
-			})
+			return h.respondError(c, fiber.StatusNotFound, "listing_not_found", "listing does not exist")
 		}
 
-		log.Printf("Failed to get listing: %v", err)
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error":   "internal server error",
-			"message": "failed to retrieve listing",
-		})
+		slog.ErrorContext(ctx, "failed to get listing",
+			"error", err,
+			"listing_id", id,
+		)
+		return h.respondError(c, fiber.StatusInternalServerError, "server_error", "failed to retrieve listing")
 	}
 
 	return c.JSON(listing)
@@ -117,29 +126,21 @@ func (h *ListingHandler) GetListing(c *fiber.Ctx) error {
 // @Failure 500 {object} ErrorResponse
 // @Router /api/v1/listings [get]
 func (h *ListingHandler) GetListings(c *fiber.Ctx) error {
-	// Parse query parameters
-	limit := 20 // default
-	if l := c.Query("limit"); l != "" {
-		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 && parsed <= 100 {
-			limit = parsed
-		}
-	}
+	// Fixed: was using "offset" for both parameters
+	limit := helper.ParseBoundedInt(c.Query("limit"), 20, 100)
+	offset := helper.ParsePositiveInt(c.Query("offset"), 0)
 
-	offset := 0 // default
-	if o := c.Query("offset"); o != "" {
-		if parsed, err := strconv.Atoi(o); err == nil && parsed >= 0 {
-			offset = parsed
-		}
-	}
+	ctx := c.Context()
 
 	// Get listings
-	listings, total, err := h.listingService.GetListings(c.Context(), limit, offset)
+	listings, total, err := h.listingService.GetListings(ctx, limit, offset)
 	if err != nil {
-		log.Printf("Failed to get listings: %v", err)
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error":   "internal server error",
-			"message": "failed to retrieve listings",
-		})
+		slog.ErrorContext(ctx, "failed to get listings",
+			"error", err,
+			"limit", limit,
+			"offset", offset,
+		)
+		return h.respondError(c, fiber.StatusInternalServerError, "server_error", "failed to retrieve listings")
 	}
 
 	// Return paginated response
@@ -169,19 +170,13 @@ func (h *ListingHandler) GetListings(c *fiber.Ctx) error {
 func (h *ListingHandler) UpdateListing(c *fiber.Ctx) error {
 	id := c.Params("id")
 	if id == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error":   "missing listing ID",
-			"message": "listing ID is required",
-		})
+		return h.respondError(c, fiber.StatusBadRequest, "invalid_request", "listing ID is required")
 	}
 
 	var req entity.UpdateListingRequest
 	if err := c.BodyParser(&req); err != nil {
-		log.Printf("Failed to parse request body: %v", err)
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error":   "invalid request body",
-			"message": err.Error(),
-		})
+		slog.ErrorContext(c.Context(), "failed to parse request body", "error", err)
+		return h.respondError(c, fiber.StatusBadRequest, "invalid_request_body", "request body is malformed")
 	}
 
 	// Get user ID (in real app, from auth)
@@ -190,36 +185,32 @@ func (h *ListingHandler) UpdateListing(c *fiber.Ctx) error {
 		userID = "test-user-123" // TODO: Replace with real auth
 	}
 
+	ctx := c.Context()
+
 	// Update listing
-	listing, err := h.listingService.UpdateListing(c.Context(), id, &req, userID)
+	listing, err := h.listingService.UpdateListing(ctx, id, &req, userID)
 	if err != nil {
-		if service.IsNotFound(err) {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-				"error":   "listing not found",
-				"message": "listing with this ID does not exist",
-			})
+		switch {
+		case service.IsNotFound(err):
+			return h.respondError(c, fiber.StatusNotFound, "listing_not_found", "listing does not exist")
+		case service.IsUnauthorized(err):
+			return h.respondError(c, fiber.StatusForbidden, "access_denied", "you can only update your own listings")
+		case service.IsValidationError(err):
+			return h.respondError(c, fiber.StatusBadRequest, "validation_failed", err.Error())
+		default:
+			slog.ErrorContext(ctx, "failed to update listing",
+				"error", err,
+				"listing_id", id,
+				"user_id", userID,
+			)
+			return h.respondError(c, fiber.StatusInternalServerError, "server_error", "failed to update listing")
 		}
-
-		if service.IsUnauthorized(err) {
-			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
-				"error":   "unauthorized",
-				"message": "you can only update your own listings",
-			})
-		}
-
-		if service.IsValidationError(err) {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"error":   "validation failed",
-				"message": err.Error(),
-			})
-		}
-
-		log.Printf("Failed to update listing: %v", err)
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error":   "internal server error",
-			"message": "failed to update listing",
-		})
 	}
+
+	slog.InfoContext(ctx, "listing updated successfully",
+		"listing_id", id,
+		"user_id", userID,
+	)
 
 	return c.JSON(listing)
 }
@@ -240,10 +231,7 @@ func (h *ListingHandler) UpdateListing(c *fiber.Ctx) error {
 func (h *ListingHandler) DeleteListing(c *fiber.Ctx) error {
 	id := c.Params("id")
 	if id == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error":   "missing listing ID",
-			"message": "listing ID is required",
-		})
+		return h.respondError(c, fiber.StatusBadRequest, "invalid_request", "listing ID is required")
 	}
 
 	// Get user ID (in real app, from auth)
@@ -252,31 +240,30 @@ func (h *ListingHandler) DeleteListing(c *fiber.Ctx) error {
 		userID = "test-user-123" // TODO: Replace with real auth
 	}
 
-	// Delete listing
-	err := h.listingService.DeleteListing(c.Context(), id, userID)
-	if err != nil {
-		if service.IsNotFound(err) {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-				"error":   "listing not found",
-				"message": "listing with this ID does not exist",
-			})
-		}
+	ctx := c.Context()
 
-		if service.IsUnauthorized(err) {
-			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
-				"error":   "unauthorized",
-				"message": "you can only delete your own listings",
-			})
+	if err := h.listingService.DeleteListing(ctx, id, userID); err != nil {
+		switch {
+		case service.IsNotFound(err):
+			return h.respondError(c, fiber.StatusNotFound, "listing_not_found", "listing does not exist")
+		case service.IsUnauthorized(err):
+			return h.respondError(c, fiber.StatusForbidden, "access_denied", "you can only delete your own listings")
+		default:
+			slog.ErrorContext(ctx, "failed to delete listing",
+				"error", err,
+				"listing_id", id,
+				"user_id", userID,
+			)
+			return h.respondError(c, fiber.StatusInternalServerError, "server_error", "failed to delete listing")
 		}
-
-		log.Printf("Failed to delete listing: %v", err)
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error":   "internal server error",
-			"message": "failed to delete listing",
-		})
 	}
 
-	return c.Status(fiber.StatusNoContent).Send(nil)
+	slog.InfoContext(ctx, "listing deleted successfully",
+		"listing_id", id,
+		"user_id", userID,
+	)
+
+	return c.SendStatus(fiber.StatusNoContent)
 }
 
 // GetListingByItem godoc
@@ -300,28 +287,30 @@ func (h *ListingHandler) GetListingByItem(c *fiber.Ctx) error {
 	marketHashName := c.Params("marketHashName")
 
 	if appIDStr == "" || marketHashName == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error":   "missing parameters",
-			"message": "both appId and marketHashName are required",
-		})
+		return h.respondError(
+			c,
+			fiber.StatusBadRequest,
+			"invalid_request",
+			"both appId and marketHashName are required",
+		)
 	}
 
 	appID, err := strconv.Atoi(appIDStr)
 	if err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error":   "invalid app ID",
-			"message": "app ID must be a number",
-		})
+		return h.respondError(c, fiber.StatusBadRequest, "invalid_app_id", "app ID must be a number")
 	}
 
+	ctx := c.Context()
+
 	// Get listings for this item
-	listings, err := h.listingService.GetListingsByItem(c.Context(), appID, marketHashName)
+	listings, err := h.listingService.GetListingsByItem(ctx, appID, marketHashName)
 	if err != nil {
-		log.Printf("Failed to get listings by item: %v", err)
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error":   "internal server error",
-			"message": "failed to retrieve listings",
-		})
+		slog.ErrorContext(ctx, "failed to get listings by item",
+			"error", err,
+			"app_id", appID,
+			"market_hash_name", marketHashName,
+		)
+		return h.respondError(c, fiber.StatusInternalServerError, "server_error", "failed to retrieve listings")
 	}
 
 	return c.JSON(fiber.Map{
@@ -355,42 +344,29 @@ func (h *ListingHandler) GetListingByItem(c *fiber.Ctx) error {
 func (h *ListingHandler) SearchListings(c *fiber.Ctx) error {
 	query := c.Query("q")
 	if query == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error":   "missing search query",
-			"message": "query parameter 'q' is required",
-		})
+		return h.respondError(c, fiber.StatusBadRequest, "invalid_request", "query parameter 'q' is required")
 	}
 
-	// Parse pagination
-	limit := 20
-	if l := c.Query("limit"); l != "" {
-		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 && parsed <= 100 {
-			limit = parsed
-		}
-	}
+	// Parse pagination using helper
+	limit := helper.ParseBoundedInt(c.Query("limit"), 20, 100)
+	offset := helper.ParsePositiveInt(c.Query("offset"), 0)
 
-	offset := 0
-	if o := c.Query("offset"); o != "" {
-		if parsed, err := strconv.Atoi(o); err == nil && parsed >= 0 {
-			offset = parsed
-		}
-	}
+	ctx := c.Context()
 
 	// Search listings
-	listings, total, err := h.listingService.SearchListings(c.Context(), query, limit, offset)
+	listings, total, err := h.listingService.SearchListings(ctx, query, limit, offset)
 	if err != nil {
 		if service.IsValidationError(err) {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"error":   "invalid search query",
-				"message": err.Error(),
-			})
+			return h.respondError(c, fiber.StatusBadRequest, "validation_failed", err.Error())
 		}
 
-		log.Printf("Failed to search listings: %v", err)
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error":   "internal server error",
-			"message": "failed to search listings",
-		})
+		slog.ErrorContext(ctx, "failed to search listings",
+			"error", err,
+			"query", query,
+			"limit", limit,
+			"offset", offset,
+		)
+		return h.respondError(c, fiber.StatusInternalServerError, "server_error", "failed to search listings")
 	}
 
 	return c.JSON(entity.PaginatedResponse{
@@ -415,26 +391,38 @@ func (h *ListingHandler) SearchListings(c *fiber.Ctx) error {
 // @Failure 500 {object} ErrorResponse
 // @Router /api/v1/listings/trending [get]
 func (h *ListingHandler) GetTrendingListings(c *fiber.Ctx) error {
-	// Parse limit
-	limit := 10 // default for trending
-	if l := c.Query("limit"); l != "" {
-		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 && parsed <= 50 {
-			limit = parsed
-		}
-	}
+	// Parse limit using helper
+	limit := helper.ParseBoundedInt(c.Query("limit"), 10, 50)
+
+	ctx := c.Context()
 
 	// Get trending listings
-	listings, err := h.listingService.GetTrendingListings(c.Context(), limit)
+	listings, err := h.listingService.GetTrendingListings(ctx, limit)
 	if err != nil {
-		log.Printf("Failed to get trending listings: %v", err)
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error":   "internal server error",
-			"message": "failed to retrieve trending listings",
-		})
+		slog.ErrorContext(ctx, "failed to get trending listings",
+			"error", err,
+			"limit", limit,
+		)
+		return h.respondError(
+			c,
+			fiber.StatusInternalServerError,
+			"server_error",
+			"failed to retrieve trending listings",
+		)
 	}
 
 	return c.JSON(fiber.Map{
 		"listings": listings,
 		"count":    len(listings),
+	})
+}
+
+// Helper method to standardize error responses
+func (h *ListingHandler) respondError(c *fiber.Ctx, status int, code, message string) error {
+	return c.Status(status).JSON(fiber.Map{
+		"error": fiber.Map{
+			"code":    code,
+			"message": message,
+		},
 	})
 }
