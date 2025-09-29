@@ -113,13 +113,7 @@ linters-settings:
     allow-multiline-assign: true
     allow-case-trailing-whitespace: true
     allow-cuddle-declarations: false
-    
-  godot:
-    scope: declarations
-    exclude:
-      - "^fixme:"
-      - "^todo:"
-      
+     
   goconst:
     min-len: 3
     min-occurrences: 3
@@ -138,6 +132,7 @@ linters-settings:
         - github.com/shopspring/decimal
         - github.com/jackc/pgx/v5
         - github.com/gofiber/fiber/v2
+        - github.com/gofiber/swagger
       domains: []
     blocked:
       modules: []
@@ -169,7 +164,6 @@ linters:
     - gocognit
     - gocyclo
     - goconst
-    - godot
     - lll
     - nestif
     - whitespace

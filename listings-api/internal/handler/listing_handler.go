@@ -59,7 +59,18 @@ func (h *ListingHandler) CreateListing(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(listing)
 }
 
-// GetListing retrieves a specific listing by ID
+// GetListing retrieves a specific listing by ID.
+// @Summary Get listing by ID
+// @Description Retrieve a specific Steam marketplace listing by its unique identifier
+// @Tags listings
+// @Accept json
+// @Produce json
+// @Param id path string true "Listing ID" format(uuid)
+// @Success 200 {object} entity.Listing
+// @Failure 400 {object} ErrorResponse "Invalid listing ID format"
+// @Failure 404 {object} ErrorResponse "Listing not found"
+// @Failure 500 {object} ErrorResponse
+// @Router /api/v1/listings/{id} [get]
 func (h *ListingHandler) GetListing(c *fiber.Ctx) error {
 	id := c.Params("id")
 	if id == "" {
@@ -88,7 +99,23 @@ func (h *ListingHandler) GetListing(c *fiber.Ctx) error {
 	return c.JSON(listing)
 }
 
-// GetListings retrieves listings with pagination
+// GetListings retrieves all listings with pagination and filtering.
+// @Summary Get all listings
+// @Description Retrieve a paginated list of all Steam marketplace listings with optional filtering
+// @Tags listings
+// @Accept json
+// @Produce json
+// @Param page query int false "Page number" default(1) minimum(1)
+// @Param limit query int false "Items per page" default(10) minimum(1) maximum(100)
+// @Param sort query string false "Sort field" Enums(price, created_at, updated_at) default(created_at)
+// @Param sort_dir query string false "Sort direction" Enums(asc, desc) default(desc)
+// @Param status query string false "Filter by status" Enums(active, sold, cancelled)
+// @Param app_id query int false "Filter by Steam App ID"
+// @Param currency query string false "Filter by currency" Enums(USD, EUR, GBP)
+// @Success 200 {object} ListingsResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /api/v1/listings [get]
 func (h *ListingHandler) GetListings(c *fiber.Ctx) error {
 	// Parse query parameters
 	limit := 20 // default
@@ -125,7 +152,20 @@ func (h *ListingHandler) GetListings(c *fiber.Ctx) error {
 	})
 }
 
-// UpdateListing updates an existing listing
+// UpdateListing godoc
+// @Summary Update listing
+// @Description Update an existing Steam marketplace listing (partial updates supported)
+// @Tags listings
+// @Accept json
+// @Produce json
+// @Param id path string true "Listing ID" format(uuid)
+// @Param listing body UpdateListingRequest true "Updated listing data"
+// @Success 200 {object} entity.Listing
+// @Failure 400 {object} ErrorResponse "Invalid request data"
+// @Failure 404 {object} ErrorResponse "Listing not found"
+// @Failure 422 {object} ValidationErrorResponse "Validation failed"
+// @Failure 500 {object} ErrorResponse
+// @Router /api/v1/listings/{id} [put]
 func (h *ListingHandler) UpdateListing(c *fiber.Ctx) error {
 	id := c.Params("id")
 	if id == "" {
@@ -184,7 +224,19 @@ func (h *ListingHandler) UpdateListing(c *fiber.Ctx) error {
 	return c.JSON(listing)
 }
 
-// DeleteListing deletes a listing
+// DeleteListing godoc
+// @Summary Delete listing
+// @Description Delete a Steam marketplace listing (soft delete - marks as cancelled)
+// @Tags listings
+// @Accept json
+// @Produce json
+// @Param id path string true "Listing ID" format(uuid)
+// @Success 204 "Listing deleted successfully"
+// @Failure 400 {object} ErrorResponse "Invalid listing ID format"
+// @Failure 404 {object} ErrorResponse "Listing not found"
+// @Failure 409 {object} ErrorResponse "Cannot delete sold listing"
+// @Failure 500 {object} ErrorResponse
+// @Router /api/v1/listings/{id} [delete]
 func (h *ListingHandler) DeleteListing(c *fiber.Ctx) error {
 	id := c.Params("id")
 	if id == "" {
@@ -227,7 +279,21 @@ func (h *ListingHandler) DeleteListing(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusNoContent).Send(nil)
 }
 
-// GetListingByItem retrieves listings for a specific Steam item
+// GetListingByItem godoc
+// @Summary Get listings by Steam item
+// @Description Retrieve all listings for a specific Steam item by App ID and market hash name
+// @Tags listings
+// @Accept json
+// @Produce json
+// @Param ItemID path int true "Steam App ID" example(730)
+// @Param marketHashName path string true "Steam Market Hash Name" example("AK-47 | Redline (Field-Tested)")
+// @Param page query int false "Page number" default(1) minimum(1)
+// @Param limit query int false "Items per page" default(10) minimum(1) maximum(100)
+// @Param status query string false "Filter by status" Enums(active, sold, cancelled)
+// @Success 200 {object} ListingsResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /api/v1/listings/item/{ItemID}/{marketHashName} [get]
 func (h *ListingHandler) GetListingByItem(c *fiber.Ctx) error {
 	// Parse path parameters
 	appIDStr := c.Params("appId")
@@ -266,7 +332,26 @@ func (h *ListingHandler) GetListingByItem(c *fiber.Ctx) error {
 	})
 }
 
-// SearchListings searches for listings
+// SearchListings godoc
+// @Summary Search listings
+// @Description Search Steam marketplace listings with advanced filtering options
+// @Tags listings
+// @Accept json
+// @Produce json
+// @Param q query string false "Search query (searches in market hash name)"
+// @Param app_id query int false "Filter by Steam App ID"
+// @Param min_price query number false "Minimum price filter"
+// @Param max_price query number false "Maximum price filter"
+// @Param currency query string false "Filter by currency" Enums(USD, EUR, GBP)
+// @Param status query string false "Filter by status" Enums(active, sold, cancelled) default(active)
+// @Param page query int false "Page number" default(1) minimum(1)
+// @Param limit query int false "Items per page" default(10) minimum(1) maximum(100)
+// @Param sort query string false "Sort field" Enums(price, created_at, updated_at) default(created_at)
+// @Param sort_dir query string false "Sort direction" Enums(asc, desc) default(desc)
+// @Success 200 {object} ListingsResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /api/v1/listings/search [get]
 func (h *ListingHandler) SearchListings(c *fiber.Ctx) error {
 	query := c.Query("q")
 	if query == "" {
@@ -317,7 +402,18 @@ func (h *ListingHandler) SearchListings(c *fiber.Ctx) error {
 	})
 }
 
-// GetTrendingListings retrieves trending listings
+// GetTrendingListings godoc
+// @Summary Get trending listings
+// @Description Retrieve currently trending Steam marketplace listings based on recent activity
+// @Tags listings
+// @Accept json
+// @Produce json
+// @Param limit query int false "Number of trending listings" default(10) minimum(1) maximum(50)
+// @Param timeframe query string false "Trending timeframe" Enums(1h, 6h, 24h, 7d) default(24h)
+// @Success 200 {object} ListingsResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /api/v1/listings/trending [get]
 func (h *ListingHandler) GetTrendingListings(c *fiber.Ctx) error {
 	// Parse limit
 	limit := 10 // default for trending

@@ -8,6 +8,8 @@ import (
 	"github.com/google/uuid"
 )
 
+// Listing represents a Steam market listing.
+// @Description Steam marketplace listing entity.
 type Listing struct {
 	ID             string    `json:"id" db:"id"`
 	ItemID         int       `json:"app_id" db:"app_id"`
@@ -18,7 +20,7 @@ type Listing struct {
 	Status         string    `json:"status" db:"status"`
 	CreatedAt      time.Time `json:"created_at" db:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at" db:"updated_at"`
-}
+} // @name Listing
 
 const (
 	StatusActive    = "active"
@@ -36,10 +38,10 @@ var (
 	ErrInvalidStatus         = errors.New("invalid listing status")
 )
 
-func NewListing(ItemID int, marketHashName, userID string, price float64, currency string) (*Listing, error) {
+func NewListing(itemID int, marketHashName, userID string, price float64, currency string) (*Listing, error) {
 	listing := &Listing{
 		ID:             uuid.New().String(),
-		ItemID:         ItemID,
+		ItemID:         itemID,
 		MarketHashName: marketHashName,
 		UserID:         userID,
 		Price:          price,
