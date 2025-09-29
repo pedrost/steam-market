@@ -36,13 +36,11 @@ func NewListingHandler(listingService service.ListingService) *ListingHandler {
 func (h *ListingHandler) CreateListing(c *fiber.Ctx) error {
 	var req entity.CreateListingRequest
 
-	// Parse JSON body
 	if err := c.BodyParser(&req); err != nil {
 		slog.ErrorContext(c.Context(), "failed to parse request body", "error", err)
 		return h.respondError(c, fiber.StatusBadRequest, "invalid_request_body", "request body is malformed")
 	}
 
-	// Get user ID from auth middleware
 	userID, ok := c.Locals("userID").(string)
 	if !ok || userID == "" {
 		return h.respondError(c, fiber.StatusUnauthorized, "unauthorized", "authentication required")
@@ -50,7 +48,6 @@ func (h *ListingHandler) CreateListing(c *fiber.Ctx) error {
 
 	ctx := c.Context()
 
-	// Create listing
 	listing, err := h.listingService.CreateListing(ctx, &req, userID)
 	if err != nil {
 		if service.IsValidationError(err) {
@@ -126,13 +123,11 @@ func (h *ListingHandler) GetListing(c *fiber.Ctx) error {
 // @Failure 500 {object} ErrorResponse
 // @Router /api/v1/listings [get]
 func (h *ListingHandler) GetListings(c *fiber.Ctx) error {
-	// Fixed: was using "offset" for both parameters
 	limit := helper.ParseBoundedInt(c.Query("limit"), 20, 100)
 	offset := helper.ParsePositiveInt(c.Query("offset"), 0)
 
 	ctx := c.Context()
 
-	// Get listings
 	listings, total, err := h.listingService.GetListings(ctx, limit, offset)
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to get listings",
@@ -143,7 +138,6 @@ func (h *ListingHandler) GetListings(c *fiber.Ctx) error {
 		return h.respondError(c, fiber.StatusInternalServerError, "server_error", "failed to retrieve listings")
 	}
 
-	// Return paginated response
 	return c.JSON(entity.PaginatedResponse{
 		Data:    listings,
 		Total:   total,
@@ -179,15 +173,13 @@ func (h *ListingHandler) UpdateListing(c *fiber.Ctx) error {
 		return h.respondError(c, fiber.StatusBadRequest, "invalid_request_body", "request body is malformed")
 	}
 
-	// Get user ID (in real app, from auth)
-	userID := c.Get("X-User-ID")
-	if userID == "" {
-		userID = "test-user-123" // TODO: Replace with real auth
+	userID, ok := c.Locals("userID").(string)
+	if !ok || userID == "" {
+		return h.respondError(c, fiber.StatusUnauthorized, "unauthorized", "authentication required")
 	}
 
 	ctx := c.Context()
 
-	// Update listing
 	listing, err := h.listingService.UpdateListing(ctx, id, &req, userID)
 	if err != nil {
 		switch {
@@ -234,10 +226,9 @@ func (h *ListingHandler) DeleteListing(c *fiber.Ctx) error {
 		return h.respondError(c, fiber.StatusBadRequest, "invalid_request", "listing ID is required")
 	}
 
-	// Get user ID (in real app, from auth)
-	userID := c.Get("X-User-ID")
-	if userID == "" {
-		userID = "test-user-123" // TODO: Replace with real auth
+	userID, ok := c.Locals("userID").(string)
+	if !ok || userID == "" {
+		return h.respondError(c, fiber.StatusUnauthorized, "unauthorized", "authentication required")
 	}
 
 	ctx := c.Context()
@@ -302,7 +293,6 @@ func (h *ListingHandler) GetListingByItem(c *fiber.Ctx) error {
 
 	ctx := c.Context()
 
-	// Get listings for this item
 	listings, err := h.listingService.GetListingsByItem(ctx, appID, marketHashName)
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to get listings by item",
@@ -347,13 +337,11 @@ func (h *ListingHandler) SearchListings(c *fiber.Ctx) error {
 		return h.respondError(c, fiber.StatusBadRequest, "invalid_request", "query parameter 'q' is required")
 	}
 
-	// Parse pagination using helper
 	limit := helper.ParseBoundedInt(c.Query("limit"), 20, 100)
 	offset := helper.ParsePositiveInt(c.Query("offset"), 0)
 
 	ctx := c.Context()
 
-	// Search listings
 	listings, total, err := h.listingService.SearchListings(ctx, query, limit, offset)
 	if err != nil {
 		if service.IsValidationError(err) {
@@ -396,7 +384,6 @@ func (h *ListingHandler) GetTrendingListings(c *fiber.Ctx) error {
 
 	ctx := c.Context()
 
-	// Get trending listings
 	listings, err := h.listingService.GetTrendingListings(ctx, limit)
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to get trending listings",
