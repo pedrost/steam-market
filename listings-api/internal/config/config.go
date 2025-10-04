@@ -48,7 +48,7 @@ func Load() *Config {
 		},
 		Database: DatabaseConfig{
 			Host:            getEnv("DB_HOST", "localhost"),
-			Port:            getEnv("DB_PORT", "5432"),
+			Port:            getEnv("DB_PORT", "5435"),
 			Username:        getEnv("DB_USERNAME", "postgres"),
 			Password:        getEnv("DB_PASSWORD", "postgres"),
 			Database:        getEnv("DB_DATABASE", "steam_market"),

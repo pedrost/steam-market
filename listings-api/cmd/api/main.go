@@ -9,7 +9,7 @@ import (
 	"github.com/pedrost/steam-market/listings-api/internal/handler"
 	"github.com/pedrost/steam-market/listings-api/internal/repository"
 	"github.com/pedrost/steam-market/listings-api/internal/router"
-	"github.com/pedrost/steam-market/listings-api/internal/service"
+	"github.com/pedrost/steam-market/listings-api/internal/usecase/listing"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
@@ -22,7 +22,7 @@ type Dependencies struct {
 	Config            *config.Config
 	DB                database.Database
 	ListingRepository repository.ListingRepository
-	ListingService    service.ListingService
+	ListingUsecase    listing.ListingUsecase
 	ListingHandler    *handler.ListingHandler
 	HealthHandler     *handler.HealthHandler
 }
@@ -43,7 +43,12 @@ func main() {
 
 	setupMiddleware(app)
 
-	router.Setup(app, deps.ListingHandler, deps.HealthHandler)
+	handlers := router.Handlers{
+		Health:  *deps.HealthHandler,
+		Listing: *deps.ListingHandler,
+	}
+
+	router.Setup(app, handlers)
 
 	port := cfg.Server.Port
 
@@ -52,23 +57,24 @@ func main() {
 }
 
 func initDependencies(cfg *config.Config) (*Dependencies, error) {
-	db, err := database.NewConnection(&cfg.Database)
+	db := database.NewPostgresDB(&cfg.Database)
+	err := db.Connect()
 	if err != nil {
 		return nil, err
 	}
 
 	listingRepo := repository.NewListingRepository(db)
 
-	listingService := service.NewListingService(listingRepo)
+	listingUsecase := listing.NewListingUsecase(listingRepo)
 
-	listingHandler := handler.NewListingHandler(listingService)
+	listingHandler := handler.NewListingHandler(listingUsecase)
 	healthHandler := handler.NewHealthHandler(db)
 
 	return &Dependencies{
 		Config:            cfg,
 		DB:                db,
 		ListingRepository: listingRepo,
-		ListingService:    listingService,
+		ListingUsecase:    listingUsecase,
 		ListingHandler:    listingHandler,
 		HealthHandler:     healthHandler,
 	}, nil

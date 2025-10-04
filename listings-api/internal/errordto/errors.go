@@ -1,15 +1,13 @@
-// steam-market/listings-api/internal/service/errors.go
-package service
+package errordto
 
 import "errors"
 
 var (
-	ErrListingNotFound      = errors.New("listing not found")
-	ErrListingAlreadyExists = errors.New("listing already exists")
-	ErrListingAlreadySold   = errors.New("listing already sold")
-	ErrUnauthorized         = errors.New("unauthorized access")
-	ErrInvalidRequest       = errors.New("invalid request")
-
+	ErrListingNotFound       = errors.New("listing not found")
+	ErrListingAlreadyExists  = errors.New("listing already exists")
+	ErrListingAlreadySold    = errors.New("listing already sold")
+	ErrUnauthorized          = errors.New("unauthorized access")
+	ErrInvalidRequest        = errors.New("invalid request")
 	ErrInvalidListingID      = errors.New("invalid listing ID")
 	ErrInvalidItemID         = errors.New("invalid app ID")
 	ErrInvalidMarketHashName = errors.New("invalid market hash name")

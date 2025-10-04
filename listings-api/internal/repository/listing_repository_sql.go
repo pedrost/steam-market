@@ -6,20 +6,19 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/pedrost/steam-market/listings-api/internal/entity"
-
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/pedrost/steam-market/listings-api/internal/entity"
 )
 
-type PostgresListingRepository struct {
+type SQLListingRepository struct {
 	db *sql.DB
 }
 
-func NewPostgresListingRepository(db *sql.DB) ListingRepository {
-	return &PostgresListingRepository{db: db}
+func NewSQLListingRepository(db *sql.DB) ListingRepository {
+	return &SQLListingRepository{db: db}
 }
 
-func (r *PostgresListingRepository) Create(ctx context.Context, listing *entity.Listing) error {
+func (r *SQLListingRepository) Create(ctx context.Context, listing *entity.ListingModel) error {
 	query := `
 		INSERT INTO listings (id, item_id, market_hash_name, user_id, price, currency, status, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`
@@ -55,13 +54,13 @@ func (r *PostgresListingRepository) Create(ctx context.Context, listing *entity.
 	return nil
 }
 
-func (r *PostgresListingRepository) GetByID(ctx context.Context, id string) (*entity.Listing, error) {
+func (r *SQLListingRepository) GetByID(ctx context.Context, id string) (*entity.ListingModel, error) {
 	query := `
 		SELECT id, item_id, market_hash_name, user_id, price, currency, status, created_at, updated_at
 		FROM listings 
 		WHERE id = $1 AND deleted_at IS NULL`
 
-	var listing entity.Listing
+	var listing entity.ListingModel
 	err := r.db.QueryRowContext(ctx, query, id).Scan(
 		&listing.ID,
 		&listing.ItemID,
@@ -83,7 +82,7 @@ func (r *PostgresListingRepository) GetByID(ctx context.Context, id string) (*en
 	return &listing, nil
 }
 
-func (r *PostgresListingRepository) Update(ctx context.Context, listing *entity.Listing) error {
+func (r *SQLListingRepository) Update(ctx context.Context, listing *entity.ListingModel) error {
 	query := `
 		UPDATE listings 
 		SET price = $2, currency = $3, status = $4, updated_at = $5
@@ -114,7 +113,7 @@ func (r *PostgresListingRepository) Update(ctx context.Context, listing *entity.
 	return nil
 }
 
-func (r *PostgresListingRepository) Delete(ctx context.Context, id string) error {
+func (r *SQLListingRepository) Delete(ctx context.Context, id string) error {
 	query := `
 		UPDATE listings 
 		SET deleted_at = $2, updated_at = $2
@@ -138,7 +137,7 @@ func (r *PostgresListingRepository) Delete(ctx context.Context, id string) error
 	return nil
 }
 
-func (r *PostgresListingRepository) List(ctx context.Context, limit, offset int) ([]*entity.Listing, error) {
+func (r *SQLListingRepository) List(ctx context.Context, limit, offset int) ([]*entity.ListingModel, error) {
 	query := `
 		SELECT id, item_id, market_hash_name, user_id, price, currency, status, created_at, updated_at
 		FROM listings 
@@ -152,9 +151,9 @@ func (r *PostgresListingRepository) List(ctx context.Context, limit, offset int)
 	}
 	defer rows.Close()
 
-	var listings []*entity.Listing
+	var listings []*entity.ListingModel
 	for rows.Next() {
-		var listing entity.Listing
+		var listing entity.ListingModel
 		err := rows.Scan(
 			&listing.ID,
 			&listing.ItemID,
@@ -179,7 +178,7 @@ func (r *PostgresListingRepository) List(ctx context.Context, limit, offset int)
 	return listings, nil
 }
 
-func (r *PostgresListingRepository) GetByItemID(ctx context.Context, ItemID int, marketHashName string) ([]*entity.Listing, error) {
+func (r *SQLListingRepository) GetByItemID(ctx context.Context, ItemID int, marketHashName string) ([]*entity.ListingModel, error) {
 	query := `
 		SELECT id, item_id, market_hash_name, user_id, price, currency, status, created_at, updated_at
 		FROM listings 
@@ -192,9 +191,9 @@ func (r *PostgresListingRepository) GetByItemID(ctx context.Context, ItemID int,
 	}
 	defer rows.Close()
 
-	var listings []*entity.Listing
+	var listings []*entity.ListingModel
 	for rows.Next() {
-		var listing entity.Listing
+		var listing entity.ListingModel
 		err := rows.Scan(
 			&listing.ID,
 			&listing.ItemID,
@@ -215,7 +214,7 @@ func (r *PostgresListingRepository) GetByItemID(ctx context.Context, ItemID int,
 	return listings, nil
 }
 
-func (r *PostgresListingRepository) Search(ctx context.Context, query string, limit, offset int) ([]*entity.Listing, error) {
+func (r *SQLListingRepository) Search(ctx context.Context, query string, limit, offset int) ([]*entity.ListingModel, error) {
 	sqlQuery := `
 		SELECT id, item_id, market_hash_name, user_id, price, currency, status, created_at, updated_at
 		FROM listings 
@@ -231,9 +230,9 @@ func (r *PostgresListingRepository) Search(ctx context.Context, query string, li
 	}
 	defer rows.Close()
 
-	var listings []*entity.Listing
+	var listings []*entity.ListingModel
 	for rows.Next() {
-		var listing entity.Listing
+		var listing entity.ListingModel
 		err := rows.Scan(
 			&listing.ID,
 			&listing.ItemID,
@@ -254,7 +253,7 @@ func (r *PostgresListingRepository) Search(ctx context.Context, query string, li
 	return listings, nil
 }
 
-func (r *PostgresListingRepository) GetTrending(ctx context.Context, limit int) ([]*entity.Listing, error) {
+func (r *SQLListingRepository) GetTrending(ctx context.Context, limit int) ([]*entity.ListingModel, error) {
 	query := `
 		SELECT id, item_id, market_hash_name, user_id, price, currency, status, created_at, updated_at
 		FROM listings
@@ -269,9 +268,9 @@ func (r *PostgresListingRepository) GetTrending(ctx context.Context, limit int) 
 	}
 	defer rows.Close()
 
-	var listings []*entity.Listing
+	var listings []*entity.ListingModel
 	for rows.Next() {
-		var listing entity.Listing
+		var listing entity.ListingModel
 		err := rows.Scan(
 			&listing.ID,
 			&listing.ItemID,
@@ -292,7 +291,7 @@ func (r *PostgresListingRepository) GetTrending(ctx context.Context, limit int) 
 	return listings, nil
 }
 
-func (r *PostgresListingRepository) GetByUserID(ctx context.Context, userID string, limit, offset int) ([]*entity.Listing, error) {
+func (r *SQLListingRepository) GetByUserID(ctx context.Context, userID string, limit, offset int) ([]*entity.ListingModel, error) {
 	query := `
 		SELECT id, item_id, market_hash_name, user_id, price, currency, status, created_at, updated_at
 		FROM listings 
@@ -306,9 +305,9 @@ func (r *PostgresListingRepository) GetByUserID(ctx context.Context, userID stri
 	}
 	defer rows.Close()
 
-	var listings []*entity.Listing
+	var listings []*entity.ListingModel
 	for rows.Next() {
-		var listing entity.Listing
+		var listing entity.ListingModel
 		err := rows.Scan(
 			&listing.ID,
 			&listing.ItemID,
@@ -329,7 +328,7 @@ func (r *PostgresListingRepository) GetByUserID(ctx context.Context, userID stri
 	return listings, nil
 }
 
-func (r *PostgresListingRepository) GetByPriceRange(ctx context.Context, minPrice, maxPrice float64, limit, offset int) ([]*entity.Listing, error) {
+func (r *SQLListingRepository) GetByPriceRange(ctx context.Context, minPrice, maxPrice float64, limit, offset int) ([]*entity.ListingModel, error) {
 	query := `
 		SELECT id, item_id, market_hash_name, user_id, price, currency, status, created_at, updated_at
 		FROM listings 
@@ -343,9 +342,9 @@ func (r *PostgresListingRepository) GetByPriceRange(ctx context.Context, minPric
 	}
 	defer rows.Close()
 
-	var listings []*entity.Listing
+	var listings []*entity.ListingModel
 	for rows.Next() {
-		var listing entity.Listing
+		var listing entity.ListingModel
 		err := rows.Scan(
 			&listing.ID,
 			&listing.ItemID,
@@ -366,7 +365,7 @@ func (r *PostgresListingRepository) GetByPriceRange(ctx context.Context, minPric
 	return listings, nil
 }
 
-func (r *PostgresListingRepository) Count(ctx context.Context) (int64, error) {
+func (r *SQLListingRepository) Count(ctx context.Context) (int64, error) {
 	query := `SELECT COUNT(*) FROM listings WHERE deleted_at IS NULL`
 
 	var count int64
@@ -378,7 +377,7 @@ func (r *PostgresListingRepository) Count(ctx context.Context) (int64, error) {
 	return count, nil
 }
 
-func (r *PostgresListingRepository) CountByStatus(ctx context.Context, status string) (int64, error) {
+func (r *SQLListingRepository) CountByStatus(ctx context.Context, status string) (int64, error) {
 	query := `SELECT COUNT(*) FROM listings WHERE status = $1 AND deleted_at IS NULL`
 
 	var count int64

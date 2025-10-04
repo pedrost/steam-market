@@ -14,7 +14,7 @@ COMPOSE=docker-compose
 DB_CONTAINER=steam-market-postgres
 
 # Database parameters
-DB_URL=postgres://postgres:postgres@localhost:5432/steam_market?sslmode=disable
+DB_URL=postgres://postgres:postgres@localhost:5435/steam_market?sslmode=disable
 MIGRATIONS_PATH=./migrations
 
 # Colors

@@ -7,16 +7,24 @@ import (
 	"github.com/pedrost/steam-market/listings-api/internal/handler"
 )
 
-func Setup(app *fiber.App, listingHandler *handler.ListingHandler, healthHandler *handler.HealthHandler) {
-	app.Get("/ping", healthHandler.Ping)
-	app.Get("/health", healthHandler.Health)
-	app.Get("/health/ready", healthHandler.Ready)
+type Handlers struct {
+	Health  handler.HealthHandler
+	Listing handler.ListingHandler
+}
 
+func Setup(app *fiber.App, handler Handlers) {
 	app.Get("/swagger/*", swagger.HandlerDefault)
 
 	api := app.Group("/api/v1")
 
-	setupListingRoutes(api, listingHandler)
+	setupListingRoutes(api, &handler.Listing)
+	setupHealthRoutes(api, &handler.Health)
+}
+
+func setupHealthRoutes(router fiber.Router, handler *handler.HealthHandler) {
+	router.Get("/ping", handler.Ping)
+	router.Get("/health", handler.Health)
+	router.Get("/health/ready", handler.Ready)
 }
 
 func setupListingRoutes(router fiber.Router, handler *handler.ListingHandler) {

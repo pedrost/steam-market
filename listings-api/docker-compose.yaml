@@ -10,7 +10,7 @@ services:
       POSTGRES_DB: steam_market
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
     ports:
-      - "5432:5432"
+      - "5435:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # Remove the initdb mount - we'll use dedicated migration service
@@ -31,7 +31,7 @@ services:
       - ./migrations:/migrations
     command: [
       "-path", "/migrations",
-      "-database", "postgres://postgres:postgres@postgres:5432/steam_market?sslmode=disable",
+      "-database", "postgres://postgres:postgres@postgres:5435/steam_market?sslmode=disable",
       "-verbose",
       "up"
     ]
@@ -57,7 +57,7 @@ services:
       
       # Database config
       DB_HOST: postgres
-      DB_PORT: "5432"
+      DB_PORT: "5435"
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
       DB_DATABASE: steam_market
@@ -96,7 +96,7 @@ services:
     container_name: steam-market-redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "6381:6381"
     volumes:
       - redis_data:/data
     networks:
